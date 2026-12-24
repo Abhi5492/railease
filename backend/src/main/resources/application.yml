@@ -1,0 +1,30 @@
+# Central config for the backend. Spring Boot reads this on startup.
+
+server:
+  port: 8080          # the backend listens here → http://localhost:8080
+
+spring:
+  application:
+    name: railease
+
+  # How to reach the database (matches docker-compose.yml)
+  datasource:
+    url: jdbc:postgresql://localhost:5432/railease
+    username: railease
+    password: railease
+
+  jpa:
+    hibernate:
+      # 'validate' = Hibernate does NOT create/alter tables. It only checks that
+      # your @Entity classes match the schema Flyway built. Flyway owns the schema.
+      # (Common beginner trap: ddl-auto=update lets Hibernate silently change your
+      #  schema and drift from your migrations. We avoid that on purpose.)
+      ddl-auto: validate
+    show-sql: true              # log the SQL Hibernate runs (great for learning)
+    properties:
+      hibernate:
+        format_sql: true        # pretty-print that SQL
+
+  flyway:
+    enabled: true               # run migrations on startup
+    # By default Flyway looks in classpath:db/migration for V1__*.sql, V2__*.sql, ...

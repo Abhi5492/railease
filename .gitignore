@@ -1,0 +1,16 @@
+# ===== Java / Maven (backend) =====
+backend/target/
+*.class
+
+# ===== Node / Vite (frontend) =====
+frontend/node_modules/
+frontend/dist/
+
+# ===== IDE / OS =====
+.idea/
+.vscode/
+*.iml
+.DS_Store
+
+# ===== Env (keep .env for dev, but ignore local overrides) =====
+**/.env.local
