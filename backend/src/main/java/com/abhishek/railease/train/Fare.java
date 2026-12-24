@@ -58,6 +58,11 @@ public class Fare {
         return id;
     }
 
+    /** getTrain().getId() on a lazy proxy returns the FK without a query. */
+    public Train getTrain() {
+        return train;
+    }
+
     public ClassType getClassType() {
         return classType;
     }

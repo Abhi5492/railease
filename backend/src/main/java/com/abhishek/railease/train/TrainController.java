@@ -1,5 +1,7 @@
 package com.abhishek.railease.train;
 
+import com.abhishek.railease.common.BadRequestException;
+import com.abhishek.railease.common.PageResponse;
 import com.abhishek.railease.train.dto.CreateTrainRequest;
 import com.abhishek.railease.train.dto.FareResponse;
 import com.abhishek.railease.train.dto.SetFaresRequest;
@@ -7,6 +9,8 @@ import com.abhishek.railease.train.dto.SetRouteRequest;
 import com.abhishek.railease.train.dto.TrainResponse;
 import com.abhishek.railease.train.dto.TrainSummaryResponse;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -14,6 +18,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -48,10 +53,18 @@ public class TrainController {
         return trainService.createTrain(request);
     }
 
-    /** GET /api/admin/trains — summaries for the admin list screen. */
+    /**
+     * GET /api/admin/trains?q=rajdhani&page=0&size=24 — one page of summaries, sorted by number.
+     * size is capped so a client can't ask for a million rows in one request.
+     */
     @GetMapping
-    public List<TrainSummaryResponse> list() {
-        return trainService.listTrains();
+    public PageResponse<TrainSummaryResponse> list(@RequestParam(required = false) String q,
+                                                   @RequestParam(defaultValue = "0") int page,
+                                                   @RequestParam(defaultValue = "24") int size) {
+        if (page < 0 || size < 1 || size > 100) {
+            throw new BadRequestException("INVALID_PAGE", "page must be >= 0 and size between 1 and 100");
+        }
+        return trainService.listTrains(q, PageRequest.of(page, size, Sort.by("number")));
     }
 
     /**

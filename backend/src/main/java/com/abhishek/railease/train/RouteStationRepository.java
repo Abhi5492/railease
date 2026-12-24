@@ -12,13 +12,19 @@ public interface RouteStationRepository extends JpaRepository<RouteStation, Long
      * The heart of search: every pair of stops (from, to) on the SAME train where
      * 'from' comes before 'to'. A self-join of route_station on train_id.
      * Each result row is [fromStop, toStop].
+     *
+     * JOIN FETCH loads the stations and the train in this same query. Without it,
+     * reading fromStop.getStation() for each row would fire extra queries (N+1).
      */
     @Query("""
-            SELECT f, t FROM RouteStation f, RouteStation t
-            WHERE f.train = t.train
-              AND f.station.code = :from
-              AND t.station.code = :to
+            SELECT f, t FROM RouteStation f
+              JOIN FETCH f.station fs
+              JOIN FETCH f.train tr
+              JOIN RouteStation t ON t.train = f.train
+              JOIN FETCH t.station ts
+            WHERE fs.code = :from
+              AND ts.code = :to
               AND f.sequence < t.sequence
             """)
-    List<RouteStation[]> findConnections(@Param("from") String fromCode, @Param("to") String toCode);
+    List<Object[]> findConnections(@Param("from") String fromCode, @Param("to") String toCode);
 }

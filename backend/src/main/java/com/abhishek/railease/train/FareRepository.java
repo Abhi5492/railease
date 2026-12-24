@@ -5,11 +5,21 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 
 public interface FareRepository extends JpaRepository<Fare, Long> {
 
     List<Fare> findByTrainIdOrderByClassTypeAscFromSequenceAscToSequenceAsc(Long trainId);
+
+    /** Search: fares for many trains in one query; exact (from, to) pairs are matched in memory. */
+    @Query("""
+            SELECT f FROM Fare f
+            WHERE f.train.id IN :trainIds AND f.fromSequence IN :froms AND f.toSequence IN :tos
+            """)
+    List<Fare> findForSearch(@Param("trainIds") Collection<Long> trainIds,
+                             @Param("froms") Collection<Integer> froms,
+                             @Param("tos") Collection<Integer> tos);
 
     /**
      * Bulk delete: ONE "DELETE ... WHERE train_id = ?" statement, run immediately.

@@ -1,5 +1,8 @@
 package com.abhishek.railease;
 
+import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -30,8 +33,11 @@ public abstract class IntegrationTest {
     @Autowired
     protected JdbcTemplate jdbc;
 
+    @Autowired
+    protected EntityManagerFactory emf;
+
     @BeforeEach
-    void cleanDatabase() {
+    protected void cleanDatabase() {
         jdbc.execute("TRUNCATE fare, trip, route_station, seat, coach, train, station RESTART IDENTITY CASCADE");
     }
 
@@ -45,6 +51,14 @@ public abstract class IntegrationTest {
 
     protected ResultActions getJson(String url) throws Exception {
         return mvc.perform(get(url));
+    }
+
+    /** How many SQL statements one GET runs (Hibernate statistics). */
+    protected long statementsFor(String url) throws Exception {
+        Statistics stats = emf.unwrap(SessionFactory.class).getStatistics();
+        stats.clear();
+        getJson(url).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+        return stats.getPrepareStatementCount();
     }
 
     // ----- small fixtures shared by tests -----

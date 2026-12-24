@@ -6,11 +6,12 @@ import com.abhishek.railease.search.dto.SearchResult;
 import com.abhishek.railease.search.dto.SeatMapResponse;
 import com.abhishek.railease.station.StationService;
 import com.abhishek.railease.train.ClassType;
-import com.abhishek.railease.train.Coach;
+import com.abhishek.railease.train.CoachRepository;
 import com.abhishek.railease.train.Fare;
 import com.abhishek.railease.train.FareRepository;
 import com.abhishek.railease.train.RouteStation;
 import com.abhishek.railease.train.RouteStationRepository;
+import com.abhishek.railease.train.SeatCount;
 import com.abhishek.railease.train.Train;
 import com.abhishek.railease.trip.Trip;
 import com.abhishek.railease.trip.TripRepository;
@@ -23,9 +24,11 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
+import java.util.Set;
 
 /**
  * Traveler-facing reads: search and seat map.
@@ -33,8 +36,11 @@ import java.util.Optional;
  * Design note: this is the READ side (a hint of CQRS). It queries route, trip and
  * fare data owned by other modules directly, read-only, because search needs joins
  * across all of them and must be fast. Writes still go only through each module's
- * own service. This basic version is the starting point for M2, which adds
- * pagination, indexes checked with EXPLAIN ANALYZE, and caching.
+ * own service.
+ *
+ * Query budget (M2): search runs a FIXED number of queries no matter how many trains
+ * match — connections (1) + routes for day offsets (1, batched) + trips (1) +
+ * fares (1) + seat counts (1). The first version ran ~2.5 queries per result.
  */
 @Service
 public class SearchService {
@@ -42,12 +48,21 @@ public class SearchService {
     private final RouteStationRepository routeStationRepository;
     private final TripRepository tripRepository;
     private final FareRepository fareRepository;
+    private final CoachRepository coachRepository;
 
     public SearchService(RouteStationRepository routeStationRepository, TripRepository tripRepository,
-                         FareRepository fareRepository) {
+                         FareRepository fareRepository, CoachRepository coachRepository) {
         this.routeStationRepository = routeStationRepository;
         this.tripRepository = tripRepository;
         this.fareRepository = fareRepository;
+        this.coachRepository = coachRepository;
+    }
+
+    /** A train that serves from → to, before we know if it runs on the date. */
+    private record Candidate(RouteStation from, RouteStation to, RouteTimes times, LocalDate tripDate) {
+        Train train() {
+            return from.getTrain();
+        }
     }
 
     /**
@@ -63,49 +78,75 @@ public class SearchService {
             throw new BadRequestException("SAME_STATION", "From and To must be different stations");
         }
 
+        // 1 query: every (from, to) stop pair, with stations and train fetched.
+        List<Candidate> candidates = new ArrayList<>();
+        for (Object[] row : routeStationRepository.findConnections(fromCode, toCode)) {
+            RouteStation f = (RouteStation) row[0];
+            RouteStation t = (RouteStation) row[1];
+            // 1 batched query loads the routes of ALL these trains (default_batch_fetch_size).
+            RouteTimes times = new RouteTimes(f.getTrain().getRoute());
+            candidates.add(new Candidate(f, t, times, date.minusDays(times.departureDay(f.getSequence()))));
+        }
+        if (candidates.isEmpty()) return List.of();
+
+        Set<Long> trainIds = new HashSet<>();
+        Set<LocalDate> dates = new HashSet<>();
+        Set<Integer> froms = new HashSet<>();
+        Set<Integer> tos = new HashSet<>();
+        for (Candidate c : candidates) {
+            trainIds.add(c.train().getId());
+            dates.add(c.tripDate());
+            froms.add(c.from().getSequence());
+            tos.add(c.to().getSequence());
+        }
+
+        // 1 query: trips for all trains/dates. Keyed "trainId|date" for lookup.
+        Map<String, Trip> trips = new HashMap<>();
+        for (Trip trip : tripRepository.findForSearch(trainIds, dates, TripStatus.SCHEDULED)) {
+            trips.put(trip.getTrain().getId() + "|" + trip.getTravelDate(), trip);
+        }
+
+        // 1 query: fares for all trains. Keyed "trainId|from|to|class".
+        Map<String, BigDecimal> fares = new HashMap<>();
+        for (Fare f : fareRepository.findForSearch(trainIds, froms, tos)) {
+            fares.put(f.getTrain().getId() + "|" + f.getFromSequence() + "|" + f.getToSequence() + "|" + f.getClassType(), f.getAmount());
+        }
+
+        // 1 query: seat totals per train and class, counted by the database.
+        Map<Long, Map<ClassType, Integer>> seats = new HashMap<>();
+        for (SeatCount sc : coachRepository.countSeats(trainIds)) {
+            seats.computeIfAbsent(sc.trainId(), k -> new EnumMap<>(ClassType.class)).put(sc.classType(), (int) sc.seats());
+        }
+
         List<SearchResult> results = new ArrayList<>();
-        for (RouteStation[] pair : routeStationRepository.findConnections(fromCode, toCode)) {
-            RouteStation fromStop = pair[0];
-            RouteStation toStop = pair[1];
-            Train train = fromStop.getTrain();
-            RouteTimes times = new RouteTimes(train.getRoute());
-
-            LocalDate tripDate = date.minusDays(times.departureDay(fromStop.getSequence()));
-            Optional<Trip> trip = tripRepository.findByTrainIdAndTravelDateAndStatus(
-                    train.getId(), tripDate, TripStatus.SCHEDULED);
-            if (trip.isEmpty()) continue;
-
-            results.add(new SearchResult(
-                    trip.get().getId(), train.getNumber(), train.getName(),
-                    new SearchResult.Stop(fromStop.getStation().getCode(), fromStop.getStation().getName(),
-                            fromStop.getStation().getCity(), date, fromStop.getDepartureTime(), fromStop.getSequence()),
-                    new SearchResult.Stop(toStop.getStation().getCode(), toStop.getStation().getName(),
-                            toStop.getStation().getCity(),
-                            tripDate.plusDays(times.arrivalDay(toStop.getSequence())),
-                            toStop.getArrivalTime(), toStop.getSequence()),
-                    times.minutesBetween(fromStop, toStop),
-                    toStop.getDistanceKm() - fromStop.getDistanceKm(),
-                    classes(train, fromStop.getSequence(), toStop.getSequence())));
+        for (Candidate c : candidates) {
+            Trip trip = trips.get(c.train().getId() + "|" + c.tripDate());
+            if (trip == null) continue; // the train doesn't run that day
+            results.add(toResult(c, trip, date, fares, seats.getOrDefault(c.train().getId(), Map.of())));
         }
         results.sort(Comparator.comparing((SearchResult r) -> r.from().time()));
         return results;
     }
 
-    private List<SearchResult.ClassAvailability> classes(Train train, int fromSeq, int toSeq) {
-        Map<ClassType, Integer> seats = new EnumMap<>(ClassType.class);
-        for (Coach c : train.getCoaches()) {
-            seats.merge(c.getClassType(), c.getSeats().size(), Integer::sum);
-        }
-        Map<ClassType, BigDecimal> fares = new EnumMap<>(ClassType.class);
-        for (Fare f : fareRepository.findByTrainIdOrderByClassTypeAscFromSequenceAscToSequenceAsc(train.getId())) {
-            if (f.getFromSequence() == fromSeq && f.getToSequence() == toSeq) {
-                fares.put(f.getClassType(), f.getAmount());
-            }
-        }
+    private SearchResult toResult(Candidate c, Trip trip, LocalDate date, Map<String, BigDecimal> fares,
+                                  Map<ClassType, Integer> seatsByClass) {
+        RouteStation f = c.from();
+        RouteStation t = c.to();
+        Train train = c.train();
         // EnumMap iterates in enum order: SLEEPER, AC3, AC2, AC1 — cheapest first.
-        return seats.entrySet().stream()
-                .map(e -> new SearchResult.ClassAvailability(e.getKey(), e.getValue(), e.getValue(), fares.get(e.getKey())))
+        List<SearchResult.ClassAvailability> classes = new EnumMap<>(seatsByClass).entrySet().stream()
+                .map(e -> new SearchResult.ClassAvailability(e.getKey(), e.getValue(), e.getValue(),
+                        fares.get(train.getId() + "|" + f.getSequence() + "|" + t.getSequence() + "|" + e.getKey())))
                 .toList();
+        return new SearchResult(
+                trip.getId(), train.getNumber(), train.getName(),
+                new SearchResult.Stop(f.getStation().getCode(), f.getStation().getName(), f.getStation().getCity(),
+                        date, f.getDepartureTime(), f.getSequence()),
+                new SearchResult.Stop(t.getStation().getCode(), t.getStation().getName(), t.getStation().getCity(),
+                        c.tripDate().plusDays(c.times().arrivalDay(t.getSequence())), t.getArrivalTime(), t.getSequence()),
+                c.times().minutesBetween(f, t),
+                t.getDistanceKm() - f.getDistanceKm(),
+                classes);
     }
 
     @Transactional(readOnly = true)

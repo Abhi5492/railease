@@ -1,11 +1,7 @@
 package com.abhishek.railease.train;
 
 import com.abhishek.railease.IntegrationTest;
-import jakarta.persistence.EntityManagerFactory;
-import org.hibernate.SessionFactory;
-import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
@@ -13,9 +9,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class TrainApiTest extends IntegrationTest {
-
-    @Autowired
-    EntityManagerFactory emf;
 
     @Test
     void createsTrainWithCoachesAndSeats() throws Exception {
@@ -97,10 +90,27 @@ class TrainApiTest extends IntegrationTest {
         assertThat(large).isLessThanOrEqualTo(4);
     }
 
-    private long statementsFor(String url) throws Exception {
-        Statistics stats = emf.unwrap(SessionFactory.class).getStatistics();
-        stats.clear();
-        getJson(url).andExpect(status().isOk());
-        return stats.getPrepareStatementCount();
+    @Test
+    void listIsPaginatedAndFilterable() throws Exception {
+        for (int i = 1; i <= 5; i++) postJson("/api/admin/trains", trainJson("5000" + i, 2));
+        getJson("/api/admin/trains?size=2&page=1")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items", hasSize(2)))
+                .andExpect(jsonPath("$.items[0].number").value("50003"))
+                .andExpect(jsonPath("$.items[0].coachCount").value(2))
+                .andExpect(jsonPath("$.items[0].seatCount").value(4))
+                .andExpect(jsonPath("$.totalItems").value(5))
+                .andExpect(jsonPath("$.totalPages").value(3));
+        getJson("/api/admin/trains?q=50005").andExpect(jsonPath("$.items", hasSize(1)));
+        getJson("/api/admin/trains?size=500").andExpect(status().isBadRequest());
+    }
+
+    /** Counting seats happens in SQL, so a bigger page doesn't mean more queries. */
+    @Test
+    void listQueryCountDoesNotGrowWithPageSize() throws Exception {
+        for (int i = 1; i <= 8; i++) postJson("/api/admin/trains", trainJson("6000" + i, 3));
+        long two = statementsFor("/api/admin/trains?size=2");
+        long eight = statementsFor("/api/admin/trains?size=8");
+        assertThat(eight).isEqualTo(two);
     }
 }

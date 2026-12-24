@@ -3,16 +3,19 @@ package com.abhishek.railease.train;
 import com.abhishek.railease.common.BadRequestException;
 import com.abhishek.railease.common.ConflictException;
 import com.abhishek.railease.common.NotFoundException;
+import com.abhishek.railease.common.PageResponse;
 import com.abhishek.railease.station.Station;
 import com.abhishek.railease.station.StationService;
 import com.abhishek.railease.train.dto.CreateTrainRequest;
 import com.abhishek.railease.train.dto.SetRouteRequest;
 import com.abhishek.railease.train.dto.TrainResponse;
 import com.abhishek.railease.train.dto.TrainSummaryResponse;
-import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -28,11 +31,13 @@ import java.util.Set;
 public class TrainService {
 
     private final TrainRepository trainRepository;
+    private final CoachRepository coachRepository;
     private final StationService stationService;
 
     // Constructor injection: Spring passes in the beans automatically.
-    public TrainService(TrainRepository trainRepository, StationService stationService) {
+    public TrainService(TrainRepository trainRepository, CoachRepository coachRepository, StationService stationService) {
         this.trainRepository = trainRepository;
+        this.coachRepository = coachRepository;
         this.stationService = stationService;
     }
 
@@ -96,24 +101,46 @@ public class TrainService {
     }
 
     /**
-     * All trains, as light summaries. Coaches, seats and route are lazy; the batch
-     * fetch size (application.yml) loads each collection for ALL trains in one
-     * IN-query, so this stays a handful of queries even for hundreds of trains.
+     * One page of trains as light summaries, optionally filtered by number or name.
+     *
+     * Query budget, independent of page size: page (1) + total count (1) +
+     * seat/coach counts via GROUP BY (1) + routes (1, batched) + their stations (1, batched).
+     * The first version loaded every Seat entity of every train just to count them
+     * (~89k rows for 203 trains, ~400 ms); counting in SQL returns one row per train/class.
      */
     @Transactional(readOnly = true)
-    public List<TrainSummaryResponse> listTrains() {
-        return trainRepository.findAll(Sort.by("number")).stream()
+    public PageResponse<TrainSummaryResponse> listTrains(String query, Pageable pageable) {
+        String q = query == null ? "" : query.trim();
+        Page<Train> page = trainRepository.findByNumberContainingIgnoreCaseOrNameContainingIgnoreCase(q, q, pageable);
+
+        Map<Long, long[]> counts = new HashMap<>(); // trainId -> {coaches, seats}
+        if (page.hasContent()) {
+            List<Long> ids = page.getContent().stream().map(Train::getId).toList();
+            for (SeatCount sc : coachRepository.countSeats(ids)) {
+                long[] c = counts.computeIfAbsent(sc.trainId(), k -> new long[2]);
+                c[0] += sc.coaches();
+                c[1] += sc.seats();
+            }
+        }
+
+        List<TrainSummaryResponse> items = page.getContent().stream()
                 .map(t -> {
                     List<RouteStation> route = t.getRoute();
-                    int seats = t.getCoaches().stream().mapToInt(c -> c.getSeats().size()).sum();
+                    long[] c = counts.getOrDefault(t.getId(), new long[2]);
                     return new TrainSummaryResponse(
-                            t.getId(), t.getNumber(), t.getName(),
-                            t.getCoaches().size(), seats,
+                            t.getId(), t.getNumber(), t.getName(), (int) c[0], (int) c[1],
                             route.isEmpty() ? null : route.getFirst().getStation().getCode(),
                             route.isEmpty() ? null : route.getLast().getStation().getCode(),
                             route.size());
                 })
                 .toList();
+        return PageResponse.of(page, items);
+    }
+
+    /** Totals for the console header: one COUNT query each. */
+    @Transactional(readOnly = true)
+    public Map<String, Long> totals() {
+        return Map.of("trains", trainRepository.count(), "coaches", coachRepository.count());
     }
 
     /**

@@ -71,6 +71,11 @@ public class TripService {
     }
 
     @Transactional(readOnly = true)
+    public long countUpcoming() {
+        return tripRepository.countByTravelDateGreaterThanEqual(LocalDate.now(clock));
+    }
+
+    @Transactional(readOnly = true)
     public List<TripResponse> list(Long trainId, LocalDate from, LocalDate to) {
         trainService.getTrainEntity(trainId); // 404 if the train doesn't exist
         LocalDate start = from != null ? from : LocalDate.now(clock);

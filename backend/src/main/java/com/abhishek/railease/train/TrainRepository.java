@@ -1,5 +1,7 @@
 package com.abhishek.railease.train;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -34,4 +36,10 @@ public interface TrainRepository extends JpaRepository<Train, Long> {
      */
     @EntityGraph(attributePaths = "coaches")
     Optional<Train> findWithCoachesById(Long id);
+
+    /**
+     * Admin list filter. Spring turns the Pageable into LIMIT/OFFSET plus a separate
+     * COUNT(*) query for the total, so only one page of rows ever leaves the database.
+     */
+    Page<Train> findByNumberContainingIgnoreCaseOrNameContainingIgnoreCase(String number, String name, Pageable pageable);
 }

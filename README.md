@@ -26,7 +26,8 @@ mvn spring-boot:run
 
 **3. Demo data** (first time; safe to re-run):
 ```bash
-python3 scripts/seed.py
+python3 scripts/seed.py         # 15 stations, 3 hand-made trains
+python3 scripts/seed_bulk.py    # optional: +34 stations, +200 generated trains (performance work)
 ```
 
 **4. Frontend** — React + Vite on :5173:
@@ -49,7 +50,8 @@ cd backend && mvn test
 | GET | `/api/trains/search?from=&to=&date=` | Trains between two stations on a date |
 | GET | `/api/trips/{id}/seatmap?classType=` | Coaches and seats for a trip |
 | POST | `/api/admin/stations` | Create a station |
-| GET/POST | `/api/admin/trains` | List / create trains with coaches and seats |
+| GET/POST | `/api/admin/trains?q=&page=&size=` | Paginated list / create trains with coaches and seats |
+| GET | `/api/admin/stats` | Network totals |
 | GET | `/api/admin/trains/{id}` | Train with route and seat map |
 | PUT | `/api/admin/trains/{id}/route` | Replace the ordered route |
 | GET/PUT | `/api/admin/trains/{id}/fares` | Read / replace fares |
@@ -64,4 +66,5 @@ TanStack Query for server state, React Router, Sonner toasts, NumberFlow animate
 ## Current phase
 - Phase 0 — skeleton ✅
 - M1 — data model: stations, routes, trips, fares, validation, error handling, N+1 fix, Testcontainers ✅
-- M2 — search & seat map: basic version ✅ (next: pagination, indexes + EXPLAIN ANALYZE, caching)
+- M2 — search at scale: constant query count (35 → 5), DB pagination, indexes verified with EXPLAIN ANALYZE ✅ — see LEARNINGS.md
+- Next: M3 — naive booking, then break it with concurrent requests

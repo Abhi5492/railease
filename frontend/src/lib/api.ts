@@ -44,6 +44,9 @@ export type Fare = {
   id: number; classType: ClassType; fromSequence: number; toSequence: number
   fromStation: string; toStation: string; amount: number
 }
+export type PageResponse<T> = { items: T[]; page: number; size: number; totalItems: number; totalPages: number }
+export type NetworkStats = { trains: number; coaches: number; stations: number; upcomingTrips: number }
+
 export type Trip = { id: number; travelDate: string; status: 'SCHEDULED' | 'CANCELLED' }
 
 // ---------- error handling ----------
@@ -94,7 +97,9 @@ export const api = {
   seatMap: (tripId: number, classType?: ClassType) =>
     request<SeatMap>(`/api/trips/${tripId}/seatmap${classType ? `?classType=${classType}` : ''}`),
 
-  trains: () => request<TrainSummary[]>('/api/admin/trains'),
+  stats: () => request<NetworkStats>('/api/admin/stats'),
+  trains: (q: string, page: number, size = 24) =>
+    request<PageResponse<TrainSummary>>(`/api/admin/trains?q=${encodeURIComponent(q)}&page=${page}&size=${size}`),
   train: (id: number) => request<TrainDetail>(`/api/admin/trains/${id}`),
   fares: (id: number) => request<Fare[]>(`/api/admin/trains/${id}/fares`),
   trips: (id: number, from: string, to: string) => request<Trip[]>(`/api/admin/trains/${id}/trips?from=${from}&to=${to}`),

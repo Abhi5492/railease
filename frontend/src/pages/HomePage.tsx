@@ -1,5 +1,7 @@
 import { motion } from 'motion/react'
 import { Link } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { api } from '../lib/api'
 import { addDays, startOfToday } from 'date-fns'
 import { ArrowRight, Gauge, ShieldCheck, Timer } from 'lucide-react'
 import { Page } from '../components/Page'
@@ -24,6 +26,7 @@ const PROMISES = [
 
 export function HomePage() {
   const tomorrow = isoDate(addDays(startOfToday(), 1))
+  const stats = useQuery({ queryKey: ['stats'], queryFn: api.stats })
   return (
     <Page className="pt-10 sm:pt-16">
       <section className="relative">
@@ -33,7 +36,7 @@ export function HomePage() {
           className="mb-6 inline-flex items-center gap-2 rounded-full border border-line bg-panel px-3 py-1.5 text-xs text-muted"
         >
           <span className="h-1.5 w-1.5 rounded-full bg-rail animate-pulse-dot" />
-          Live seat maps · 3 trains · 15 stations
+          {stats.data ? `Live seat maps · ${stats.data.trains} trains · ${stats.data.stations} stations` : 'Live seat maps'}
         </motion.div>
 
         <h1 className="max-w-4xl font-display text-[clamp(2.6rem,7vw,5.6rem)] font-extrabold leading-[0.95] tracking-[-0.03em]">

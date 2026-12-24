@@ -1,4 +1,5 @@
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react'
+import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { startOfToday } from 'date-fns'
@@ -7,8 +8,16 @@ import { Page } from '../components/Page'
 import { DateStrip } from '../components/DateStrip'
 import { TrainCard } from '../components/TrainCard'
 import { EmptyState, ErrorState, Skeleton } from '../components/States'
-import { api } from '../lib/api'
-import { isoDate, prettyDate } from '../lib/format'
+import { api, type SearchResult } from '../lib/api'
+import { cn, isoDate, prettyDate } from '../lib/format'
+
+type SortKey = 'departure' | 'duration' | 'price'
+const SORTS: { key: SortKey; label: string }[] = [
+  { key: 'departure', label: 'Departure' },
+  { key: 'duration', label: 'Fastest' },
+  { key: 'price', label: 'Cheapest' },
+]
+const cheapest = (r: SearchResult) => Math.min(...r.classes.map((c) => c.fare ?? Infinity))
 
 export function ResultsPage() {
   const [params] = useSearchParams()
@@ -24,6 +33,17 @@ export function ResultsPage() {
     enabled: Boolean(from && to),
   })
   const name = (code: string) => stations.data?.find((s) => s.code === code)?.city ?? code
+
+  // Results per route are small (tens of trains), so sorting on the client is instant
+  // and the cards glide to their new positions (layout animation).
+  const [sort, setSort] = useState<SortKey>('departure')
+  const sorted = useMemo(() => {
+    const list = [...(results.data ?? [])]
+    if (sort === 'duration') list.sort((a, b) => a.durationMinutes - b.durationMinutes)
+    else if (sort === 'price') list.sort((a, b) => cheapest(a) - cheapest(b))
+    else list.sort((a, b) => a.from.time.localeCompare(b.from.time))
+    return list
+  }, [results.data, sort])
 
   return (
     <Page className="pt-8">
@@ -41,6 +61,22 @@ export function ResultsPage() {
           <DateStrip value={date} onChange={(d) => navigate(`/search?from=${from}&to=${to}&date=${d}`, { replace: true })} />
         </div>
       </motion.div>
+
+      {results.isSuccess && results.data.length > 1 && (
+        <LayoutGroup>
+          <div className="mt-5 flex items-center gap-2">
+            <span className="text-xs uppercase tracking-widest text-muted">Sort</span>
+            <div className="glass flex rounded-xl p-1">
+              {SORTS.map((s) => (
+                <button key={s.key} onClick={() => setSort(s.key)} className="relative rounded-lg px-3.5 py-1.5 text-sm">
+                  {sort === s.key && <motion.span layoutId="sort-pill" className="absolute inset-0 rounded-lg bg-panel-hi ring-1 ring-line-hi" />}
+                  <span className={cn('relative', sort === s.key ? 'text-fg' : 'text-muted')}>{s.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </LayoutGroup>
+      )}
 
       <div className="mt-6 space-y-4">
         {results.isLoading &&
@@ -61,7 +97,7 @@ export function ResultsPage() {
         )}
 
         <AnimatePresence mode="popLayout">
-          {results.data?.map((r, i) => <TrainCard key={`${r.tripId}-${date}`} r={r} index={i} />)}
+          {sorted.map((r, i) => <TrainCard key={`${r.tripId}-${date}`} r={r} index={i} />)}
         </AnimatePresence>
 
         {results.isSuccess && results.data.length > 0 && (

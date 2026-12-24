@@ -62,6 +62,11 @@ public class StationService {
         return found;
     }
 
+    @Transactional(readOnly = true)
+    public long count() {
+        return stationRepository.count();
+    }
+
     /** Codes are stored upper-case so 'ndls' and 'NDLS' are the same station. */
     public static String normalize(String code) {
         return code.trim().toUpperCase(Locale.ROOT);
