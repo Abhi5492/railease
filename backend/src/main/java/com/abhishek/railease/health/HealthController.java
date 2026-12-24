@@ -1,11 +1,12 @@
 package com.abhishek.railease.health;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
-import java.util.logging.Logger;
 
 /**
  * Our very first endpoint. This is the "does the backend work?" probe that the
@@ -23,9 +24,12 @@ import java.util.logging.Logger;
 @RequestMapping("/api")
 public class HealthController {
 
+    // SLF4J logger instead of System.out: has levels, timestamps, and can be turned off per class.
+    private static final Logger log = LoggerFactory.getLogger(HealthController.class);
+
     @GetMapping("/health")
     public Map<String, String> health() {
-        System.out.println("hello call is reaching backend");
+        log.debug("Health check called");
         return Map.of(
                 "status", "UP",
                 "service", "RailEase backend"

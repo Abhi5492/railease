@@ -1,12 +1,13 @@
 package com.abhishek.railease.train;
 
+import com.abhishek.railease.common.ConflictException;
+import com.abhishek.railease.common.NotFoundException;
 import com.abhishek.railease.train.dto.CreateTrainRequest;
 import com.abhishek.railease.train.dto.TrainResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.NoSuchElementException;
 
 /**
  * The SERVICE layer holds business logic and sits between the Controller
@@ -34,8 +35,8 @@ public class TrainService {
     @Transactional
     public TrainResponse createTrain(CreateTrainRequest request) {
         if (trainRepository.existsByNumber(request.number())) {
-            // Mapped to HTTP 400 by our exception handler.
-            throw new IllegalArgumentException("Train " + request.number() + " already exists");
+            // 409 Conflict: the input is fine, it just clashes with existing data.
+            throw new ConflictException("TRAIN_EXISTS", "Train " + request.number() + " already exists");
         }
 
         // Build the in-memory object graph from the DTO...
@@ -64,7 +65,7 @@ public class TrainService {
     @Transactional(readOnly = true)
     public TrainResponse getTrain(Long id) {
         Train train = trainRepository.findById(id)
-                .orElseThrow(() -> new NoSuchElementException("Train " + id + " not found"));
+                .orElseThrow(() -> new NotFoundException("TRAIN_NOT_FOUND", "Train " + id + " not found"));
         return toResponse(train);
     }
 
