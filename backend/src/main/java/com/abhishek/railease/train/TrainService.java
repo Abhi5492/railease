@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -128,7 +129,8 @@ public class TrainService {
         Train train = trainRepository.findById(trainId).orElseThrow(() -> trainNotFound(trainId));
         List<SetRouteRequest.StopDto> stops = request.stops();
 
-        Set<String> seen = new HashSet<>();
+        // LinkedHashSet keeps route order, so error messages list stations in that order.
+        Set<String> seen = new LinkedHashSet<>();
         for (int i = 0; i < stops.size(); i++) {
             SetRouteRequest.StopDto stop = stops.get(i);
             String code = StationService.normalize(stop.stationCode());
