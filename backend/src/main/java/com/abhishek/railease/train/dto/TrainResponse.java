@@ -1,5 +1,8 @@
 package com.abhishek.railease.train.dto;
 
+import com.abhishek.railease.train.BerthType;
+import com.abhishek.railease.train.ClassType;
+
 import java.util.List;
 
 /**
@@ -16,7 +19,7 @@ public record TrainResponse(
     public record CoachResponse(
             Long id,
             String code,
-            String classType,
+            ClassType classType,
             List<SeatResponse> seats
     ) {
     }
@@ -24,7 +27,7 @@ public record TrainResponse(
     public record SeatResponse(
             Long id,
             String seatNumber,
-            String berthType
+            BerthType berthType
     ) {
     }
 }

@@ -1,5 +1,13 @@
 package com.abhishek.railease.train.dto;
 
+import com.abhishek.railease.train.BerthType;
+import com.abhishek.railease.train.ClassType;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
 import java.util.List;
 
 /**
@@ -13,22 +21,27 @@ import java.util.List;
  *   - Clarity: this file documents exactly what the endpoint expects.
  *
  * Jackson maps the incoming JSON to these records automatically.
+ *
+ * VALIDATION: the annotations below are checked when the controller parameter is
+ * marked @Valid. @Valid on a List field makes validation CASCADE into each element —
+ * without it, coaches and seats would never be checked. Sizes match the DB columns
+ * in V1, so bad input is rejected with a 400 before it can hit a DB error (500).
  */
 public record CreateTrainRequest(
-        String number,
-        String name,
-        List<CoachDto> coaches
+        @NotBlank @Size(max = 10) String number,
+        @NotBlank @Size(max = 100) String name,
+        @NotEmpty List<@Valid CoachDto> coaches
 ) {
     public record CoachDto(
-            String code,
-            String classType,
-            List<SeatDto> seats
+            @NotBlank @Size(max = 10) String code,
+            @NotNull ClassType classType,
+            @NotEmpty List<@Valid SeatDto> seats
     ) {
     }
 
     public record SeatDto(
-            String seatNumber,
-            String berthType
+            @NotBlank @Size(max = 10) String seatNumber,
+            @NotNull BerthType berthType
     ) {
     }
 }

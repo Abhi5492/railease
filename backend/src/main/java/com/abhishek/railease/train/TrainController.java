@@ -2,6 +2,7 @@ package com.abhishek.railease.train;
 
 import com.abhishek.railease.train.dto.CreateTrainRequest;
 import com.abhishek.railease.train.dto.TrainResponse;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -29,10 +30,12 @@ public class TrainController {
      * POST /api/admin/trains
      * @RequestBody → Jackson deserializes the JSON body into a CreateTrainRequest.
      * @ResponseStatus(CREATED) → return 201 (the correct code for "resource created").
+     * @Valid → run the Bean Validation annotations on the DTO first; failures throw
+     *          MethodArgumentNotValidException, which ApiExceptionHandler turns into a 400.
      */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public TrainResponse create(@RequestBody CreateTrainRequest request) {
+    public TrainResponse create(@Valid @RequestBody CreateTrainRequest request) {
         return trainService.createTrain(request);
     }
 

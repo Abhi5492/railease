@@ -2,6 +2,8 @@ package com.abhishek.railease.train;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -28,13 +30,14 @@ public class Seat {
     @Column(name = "seat_number", nullable = false, length = 10)
     private String seatNumber;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "berth_type", nullable = false, length = 20)
-    private String berthType;
+    private BerthType berthType;
 
     protected Seat() {
     }
 
-    public Seat(String seatNumber, String berthType) {
+    public Seat(String seatNumber, BerthType berthType) {
         this.seatNumber = seatNumber;
         this.berthType = berthType;
     }
@@ -51,7 +54,7 @@ public class Seat {
         return seatNumber;
     }
 
-    public String getBerthType() {
+    public BerthType getBerthType() {
         return berthType;
     }
 }

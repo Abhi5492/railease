@@ -3,6 +3,8 @@ package com.abhishek.railease.train;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -44,8 +46,10 @@ public class Coach {
 
     // DB column is class_type; Spring Boot's naming strategy would map classType→class_type
     // automatically, but we're explicit here for clarity.
+    // STRING = store "AC3", not 1. The column is still VARCHAR, so no migration needed.
+    @Enumerated(EnumType.STRING)
     @Column(name = "class_type", nullable = false, length = 20)
-    private String classType;
+    private ClassType classType;
 
     @OneToMany(mappedBy = "coach", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Seat> seats = new ArrayList<>();
@@ -53,7 +57,7 @@ public class Coach {
     protected Coach() {
     }
 
-    public Coach(String code, String classType) {
+    public Coach(String code, ClassType classType) {
         this.code = code;
         this.classType = classType;
     }
@@ -76,7 +80,7 @@ public class Coach {
         return code;
     }
 
-    public String getClassType() {
+    public ClassType getClassType() {
         return classType;
     }
 
