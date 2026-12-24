@@ -64,7 +64,7 @@ public class TrainService {
      */
     @Transactional(readOnly = true)
     public TrainResponse getTrain(Long id) {
-        Train train = trainRepository.findById(id)
+        Train train = trainRepository.findWithCoachesById(id)
                 .orElseThrow(() -> new NotFoundException("TRAIN_NOT_FOUND", "Train " + id + " not found"));
         return toResponse(train);
     }

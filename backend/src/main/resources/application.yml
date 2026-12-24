@@ -21,9 +21,16 @@ spring:
       #  schema and drift from your migrations. We avoid that on purpose.)
       ddl-auto: validate
     show-sql: true              # log the SQL Hibernate runs (great for learning)
+    # Turn OFF "open session in view". With it ON (Spring's default), lazy collections
+    # can silently trigger SQL while Jackson writes the JSON response — hiding N+1
+    # problems. OFF forces all loading to happen inside @Transactional service methods.
+    open-in-view: false
     properties:
       hibernate:
         format_sql: true        # pretty-print that SQL
+        # When a lazy collection is touched, load it for up to 50 parents in ONE
+        # "WHERE parent_id IN (...)" query instead of one query per parent (N+1 fix).
+        default_batch_fetch_size: 50
 
   flyway:
     enabled: true               # run migrations on startup
