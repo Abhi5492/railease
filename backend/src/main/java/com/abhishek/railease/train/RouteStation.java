@@ -65,6 +65,10 @@ public class RouteStation {
         return id;
     }
 
+    public Train getTrain() {
+        return train;
+    }
+
     public Station getStation() {
         return station;
     }
