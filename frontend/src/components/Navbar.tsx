@@ -7,6 +7,7 @@ import { cn } from '../lib/format'
 
 const LINKS = [
   { to: '/', label: 'Book' },
+  { to: '/my-trips', label: 'My trips' },
   { to: '/admin', label: 'Console' },
 ]
 
@@ -31,7 +32,7 @@ export function Navbar() {
 
         <nav className="flex items-center gap-1">
           {LINKS.map((l) => {
-            const active = l.to === '/' ? !pathname.startsWith('/admin') : pathname.startsWith(l.to)
+            const active = l.to === '/' ? !pathname.startsWith('/admin') && !pathname.startsWith('/my-trips') && !pathname.startsWith('/tickets') : l.to === '/my-trips' ? pathname.startsWith('/my-trips') || pathname.startsWith('/tickets') : pathname.startsWith(l.to)
             return (
               <NavLink key={l.to} to={l.to} className="relative rounded-xl px-3.5 py-2 text-sm font-medium">
                 {active && (

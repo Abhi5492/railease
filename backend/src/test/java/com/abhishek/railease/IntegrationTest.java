@@ -38,7 +38,7 @@ public abstract class IntegrationTest {
 
     @BeforeEach
     protected void cleanDatabase() {
-        jdbc.execute("TRUNCATE fare, trip, route_station, seat, coach, train, station RESTART IDENTITY CASCADE");
+        jdbc.execute("TRUNCATE booking_seat, booking, fare, trip, route_station, seat, coach, train, station RESTART IDENTITY CASCADE");
     }
 
     protected ResultActions postJson(String url, String json) throws Exception {

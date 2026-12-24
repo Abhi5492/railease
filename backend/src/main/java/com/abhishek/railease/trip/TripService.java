@@ -1,6 +1,7 @@
 package com.abhishek.railease.trip;
 
 import com.abhishek.railease.common.BadRequestException;
+import com.abhishek.railease.common.NotFoundException;
 import com.abhishek.railease.train.Train;
 import com.abhishek.railease.train.TrainService;
 import com.abhishek.railease.trip.dto.ScheduleTripsRequest;
@@ -68,6 +69,13 @@ public class TripService {
                 .toList();
         tripRepository.saveAll(toCreate);
         return new ScheduleTripsResponse(toCreate.size(), existing.size());
+    }
+
+    /** For other modules (bookings): load the trip or fail with 404. */
+    @Transactional(readOnly = true)
+    public Trip getTripEntity(Long id) {
+        return tripRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("TRIP_NOT_FOUND", "Trip " + id + " not found"));
     }
 
     @Transactional(readOnly = true)

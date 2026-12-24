@@ -1,6 +1,4 @@
-package com.abhishek.railease.search;
-
-import com.abhishek.railease.train.RouteStation;
+package com.abhishek.railease.train;
 
 import java.time.LocalTime;
 import java.util.List;
@@ -10,12 +8,12 @@ import java.util.List;
  * The route only stores clock times, so an overnight train goes 21:40 → 00:38:
  * whenever a time is earlier than the previous one, midnight has passed.
  */
-final class RouteTimes {
+public final class RouteTimes {
 
     private final int[] arrivalDay;
     private final int[] departureDay;
 
-    RouteTimes(List<RouteStation> route) {
+    public RouteTimes(List<RouteStation> route) {
         arrivalDay = new int[route.size()];
         departureDay = new int[route.size()];
         int day = 0;
@@ -36,16 +34,16 @@ final class RouteTimes {
     }
 
     /** sequence is 1-based, like route_station.sequence. */
-    int departureDay(int sequence) {
+    public int departureDay(int sequence) {
         return departureDay[sequence - 1];
     }
 
-    int arrivalDay(int sequence) {
+    public int arrivalDay(int sequence) {
         return arrivalDay[sequence - 1];
     }
 
     /** Minutes from departing 'from' to arriving at 'to'. */
-    int minutesBetween(RouteStation from, RouteStation to) {
+    public int minutesBetween(RouteStation from, RouteStation to) {
         int start = departureDay(from.getSequence()) * 1440 + from.getDepartureTime().toSecondOfDay() / 60;
         int end = arrivalDay(to.getSequence()) * 1440 + to.getArrivalTime().toSecondOfDay() / 60;
         return end - start;

@@ -22,7 +22,7 @@ public record SearchResult(
     public record Stop(String code, String name, String city, LocalDate date, LocalTime time, int sequence) {
     }
 
-    /** availableSeats = totalSeats until bookings exist (M3). fare is null if not priced. */
+    /** availableSeats = totalSeats minus confirmed bookings. fare is null if not priced. */
     public record ClassAvailability(ClassType classType, int totalSeats, int availableSeats, BigDecimal fare) {
     }
 }

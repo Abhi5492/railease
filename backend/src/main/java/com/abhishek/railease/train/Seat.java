@@ -46,6 +46,10 @@ public class Seat {
         this.coach = coach;
     }
 
+    public Coach getCoach() {
+        return coach;
+    }
+
     public Long getId() {
         return id;
     }

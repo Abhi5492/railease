@@ -72,6 +72,10 @@ public class Coach {
         this.train = train;
     }
 
+    public Train getTrain() {
+        return train;
+    }
+
     public Long getId() {
         return id;
     }

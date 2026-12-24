@@ -37,6 +37,6 @@ class SearchQueryBudgetTest extends IntegrationTest {
         long six = statementsFor("/api/trains/search?from=AAA&to=BBB&date=2026-07-10");
 
         assertThat(six).isEqualTo(one);
-        assertThat(six).isLessThanOrEqualTo(6);
+        assertThat(six).isLessThanOrEqualTo(7);
     }
 }

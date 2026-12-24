@@ -15,6 +15,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -32,12 +33,15 @@ public class TrainService {
 
     private final TrainRepository trainRepository;
     private final CoachRepository coachRepository;
+    private final SeatRepository seatRepository;
     private final StationService stationService;
 
     // Constructor injection: Spring passes in the beans automatically.
-    public TrainService(TrainRepository trainRepository, CoachRepository coachRepository, StationService stationService) {
+    public TrainService(TrainRepository trainRepository, CoachRepository coachRepository, SeatRepository seatRepository,
+                        StationService stationService) {
         this.trainRepository = trainRepository;
         this.coachRepository = coachRepository;
+        this.seatRepository = seatRepository;
         this.stationService = stationService;
     }
 
@@ -211,6 +215,12 @@ public class TrainService {
     @Transactional(readOnly = true)
     public Train getTrainEntity(Long id) {
         return trainRepository.findById(id).orElseThrow(() -> trainNotFound(id));
+    }
+
+    /** For other modules (bookings): seats by id, with their coach loaded in the same query. */
+    @Transactional(readOnly = true)
+    public List<Seat> getSeats(Collection<Long> seatIds) {
+        return seatRepository.findWithCoachByIdIn(seatIds);
     }
 
     private static NotFoundException trainNotFound(Long id) {

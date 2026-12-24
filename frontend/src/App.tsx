@@ -6,6 +6,9 @@ import { HomePage } from './pages/HomePage'
 import { ResultsPage } from './pages/ResultsPage'
 import { SeatMapPage } from './pages/SeatMapPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { PassengersPage } from './pages/PassengersPage'
+import { TicketPage } from './pages/TicketPage'
+import { MyTripsPage } from './pages/MyTripsPage'
 import { AdminLayout } from './pages/admin/AdminLayout'
 import { AdminTrainsPage } from './pages/admin/AdminTrainsPage'
 import { AdminTrainDetailPage } from './pages/admin/AdminTrainDetailPage'
@@ -29,6 +32,9 @@ export default function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/search" element={<ResultsPage />} />
           <Route path="/trips/:tripId" element={<SeatMapPage />} />
+          <Route path="/book" element={<PassengersPage />} />
+          <Route path="/tickets/:pnr" element={<TicketPage />} />
+          <Route path="/my-trips" element={<MyTripsPage />} />
           <Route path="/admin" element={<AdminLayout />}>
             <Route index element={<AdminTrainsPage />} />
             <Route path="trains/:id" element={<AdminTrainDetailPage />} />

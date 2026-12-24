@@ -7,10 +7,13 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 public interface FareRepository extends JpaRepository<Fare, Long> {
 
     List<Fare> findByTrainIdOrderByClassTypeAscFromSequenceAscToSequenceAsc(Long trainId);
+
+    Optional<Fare> findByTrainIdAndClassTypeAndFromSequenceAndToSequence(Long trainId, ClassType classType, int from, int to);
 
     /** Search: fares for many trains in one query; exact (from, to) pairs are matched in memory. */
     @Query("""

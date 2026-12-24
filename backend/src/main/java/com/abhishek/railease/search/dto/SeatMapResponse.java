@@ -16,7 +16,7 @@ public record SeatMapResponse(
     public record CoachMap(String code, ClassType classType, List<SeatState> seats) {
     }
 
-    /** status: AVAILABLE for now; HELD (M6) and BOOKED (M3) come later. */
+    /** status: AVAILABLE or BOOKED; HELD arrives with seat holds (M6). */
     public record SeatState(Long seatId, String seatNumber, BerthType berthType, String status) {
     }
 }

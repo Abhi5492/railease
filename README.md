@@ -52,6 +52,10 @@ cd backend && mvn test
 | POST | `/api/admin/stations` | Create a station |
 | GET/POST | `/api/admin/trains?q=&page=&size=` | Paginated list / create trains with coaches and seats |
 | GET | `/api/admin/stats` | Network totals |
+| POST | `/api/bookings` | Book seats (⚠ naive in M3 — see LEARNINGS.md) |
+| GET | `/api/bookings/{pnr}` | Ticket |
+| GET | `/api/bookings?email=` | My trips |
+| POST | `/api/bookings/{pnr}/cancel` | Cancel (needs contact email) |
 | GET | `/api/admin/trains/{id}` | Train with route and seat map |
 | PUT | `/api/admin/trains/{id}/route` | Replace the ordered route |
 | GET/PUT | `/api/admin/trains/{id}/fares` | Read / replace fares |
@@ -67,4 +71,5 @@ TanStack Query for server state, React Router, Sonner toasts, NumberFlow animate
 - Phase 0 — skeleton ✅
 - M1 — data model: stations, routes, trips, fares, validation, error handling, N+1 fix, Testcontainers ✅
 - M2 — search at scale: constant query count (35 → 5), DB pagination, indexes verified with EXPLAIN ANALYZE ✅ — see LEARNINGS.md
-- Next: M3 — naive booking, then break it with concurrent requests
+- M3 — naive booking: passengers → ticket → my trips; 50-user race sells one seat 10 times ✅ (`python3 scripts/race.py`)
+- Next: M4 — fix double booking three ways (pessimistic lock, optimistic @Version, unique constraint)

@@ -7,7 +7,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashSet;
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -59,6 +61,13 @@ public class FareService {
                 .map(f -> new Fare(train, f.classType(), f.fromSequence(), f.toSequence(), f.amount()))
                 .toList());
         return getFares(trainId);
+    }
+
+    /** For other modules (bookings): the price of one class between two stops, if set. */
+    @Transactional(readOnly = true)
+    public Optional<BigDecimal> findFare(Long trainId, ClassType classType, int fromSequence, int toSequence) {
+        return fareRepository.findByTrainIdAndClassTypeAndFromSequenceAndToSequence(trainId, classType, fromSequence, toSequence)
+                .map(Fare::getAmount);
     }
 
     @Transactional(readOnly = true)

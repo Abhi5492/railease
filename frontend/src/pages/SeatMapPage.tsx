@@ -6,8 +6,9 @@ import { useQuery } from '@tanstack/react-query'
 import NumberFlow from '@number-flow/react'
 import { ArrowLeft, Armchair, X } from 'lucide-react'
 import { toast } from 'sonner'
-import confetti from 'canvas-confetti'
 import { Page } from '../components/Page'
+import { Stepper } from '../components/Stepper'
+import { saveDraft } from '../lib/draft'
 import { SeatGrid } from '../components/SeatGrid'
 import { Button } from '../components/Button'
 import { ErrorState, Skeleton } from '../components/States'
@@ -23,8 +24,11 @@ export function SeatMapPage() {
   const classType = (params.get('class') ?? undefined) as ClassType | undefined
   const from = params.get('from') ?? ''
   const to = params.get('to') ?? ''
+  const fromSeq = Number(params.get('fromSeq') ?? 1)
+  const toSeq = Number(params.get('toSeq') ?? 2)
 
-  const map = useQuery({ queryKey: ['seatmap', tripId, classType], queryFn: () => api.seatMap(Number(tripId), classType) })
+  // Refetch every 10 s so seats booked by other people turn striped without a reload.
+  const map = useQuery({ queryKey: ['seatmap', tripId, classType], queryFn: () => api.seatMap(Number(tripId), classType), refetchInterval: 10_000 })
   const search = useQuery({
     queryKey: ['search', from, to, map.data?.travelDate],
     queryFn: () => api.search(from, to, map.data!.travelDate),
@@ -52,10 +56,13 @@ export function SeatMapPage() {
   }
 
   const proceed = () => {
-    confetti({ particleCount: 90, spread: 70, origin: { y: 0.9 }, colors: ['#ffb547', '#45e3c8', '#e9edf5'] })
-    toast.success(`${picked.size} seat${picked.size > 1 ? 's' : ''} selected`, {
-      description: 'Holding seats for 5 minutes arrives in milestone M6. Your selection is ready for it.',
+    const m = map.data!
+    saveDraft({
+      tripId: m.tripId, trainNumber: m.trainNumber, trainName: m.trainName, travelDate: m.travelDate,
+      from, to, fromSequence: fromSeq, toSequence: toSeq, classType: classType ?? m.coaches[0].classType, fare,
+      seats: [...picked.values()].map((s) => ({ seatId: s.seatId, coach: s.coach, seatNumber: s.seatNumber, berthType: s.berthType })),
     })
+    navigate('/book')
   }
 
   return (
@@ -63,6 +70,7 @@ export function SeatMapPage() {
       <button onClick={() => navigate(-1)} className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted hover:text-fg">
         <ArrowLeft size={16} /> Back to trains
       </button>
+      <div className="glass mb-6 rounded-2xl px-5 py-4"><Stepper current={0} /></div>
 
       {map.isLoading && <Skeleton className="h-96 rounded-3xl" />}
       {map.isError && <ErrorState message={(map.error as Error).message} onRetry={() => map.refetch()} />}

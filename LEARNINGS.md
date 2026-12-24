@@ -86,3 +86,50 @@ logarithmically. At 1M trips the difference is seconds, not microseconds.
 
 **Open questions for later**
 - Cache search results in Redis (M10) — what invalidates them once bookings change availability?
+
+---
+
+## M3 — Naive booking, and watching it break
+
+**The design:** `booking` (header: PNR, trip, from/to stop, contact email, total, status) and
+`booking_seat` (lines: seat, passenger, fare). Seat availability = no CONFIRMED `booking_seat`
+row for (trip, seat). Cancelling flips status, which frees the seat. No `status` on `seat`.
+
+**The bug, on purpose — check-then-act:**
+```
+1. SELECT seat ids already booked on this trip   → "seat 5 is free"
+2. load seats, look up fares                     ← race window
+3. INSERT booking + booking_seat
+```
+
+**The experiment** (`BookingConcurrencyTest`, `scripts/race.py`): 50 threads wait on a
+`CountDownLatch` / `Barrier`, then all POST the same seat at once.
+
+| Run | 201 Created | 409 Conflict | Rows for ONE seat |
+|---|---|---|---|
+| JUnit, 5 runs | 8, 10, 10, 10, 10 | 42, 40, 40, 40, 40 | same as 201s |
+| Live server | 10 | 40 | 10 PNRs for seat B1-5 |
+
+**Why exactly 10?** HikariCP's default pool is **10 connections**. At most 10 transactions run
+at the same moment; all 10 run the SELECT before any of them commits its INSERT, so all 10
+see "free". The other 40 wait for a connection, and by then a booking exists → 409.
+So the pool size sets the *maximum* number of double bookings per burst, not whether they happen.
+
+**Timeline of one double booking (READ COMMITTED, Postgres default):**
+```
+T1: SELECT … seat 5 → 0 rows
+T2: SELECT … seat 5 → 0 rows        (T1 hasn't committed, so T2 can't see it)
+T1: INSERT booking_seat(seat 5); COMMIT
+T2: INSERT booking_seat(seat 5); COMMIT   ← nothing forbids it
+```
+`@Transactional` alone doesn't help: each transaction is consistent on its own; the problem
+is between them. Even SERIALIZABLE would only help with retry logic around it.
+
+**Other things learned**
+- Real HTTP concurrency in tests: `@SpringBootTest(webEnvironment = RANDOM_PORT)` + `HttpClient`.
+  MockMvc doesn't go through Tomcat's thread pool.
+- React: reading sessionStorage on every render + clearing it after success re-rendered the
+  page into its own "no draft → redirect home" branch. Read it once with `useState(loadDraft)`.
+
+**M4 plan — fix it three ways and compare:** pessimistic `SELECT … FOR UPDATE`, optimistic
+`@Version` + retry, and `seat_trip_lock` with `PRIMARY KEY (trip_id, seat_id)` as the final guard.

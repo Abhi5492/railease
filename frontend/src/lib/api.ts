@@ -44,6 +44,24 @@ export type Fare = {
   id: number; classType: ClassType; fromSequence: number; toSequence: number
   fromStation: string; toStation: string; amount: number
 }
+export type Gender = 'MALE' | 'FEMALE' | 'OTHER'
+export type BookingStop = { code: string; name: string; city: string; date: string; time: string }
+export type Passenger = {
+  name: string; age: number; gender: Gender; coach: string; seatNumber: string
+  berthType: BerthType; classType: ClassType; fare: number
+}
+export type Booking = {
+  pnr: string; status: 'CONFIRMED' | 'CANCELLED'
+  trainNumber: string; trainName: string
+  from: BookingStop; to: BookingStop; durationMinutes: number
+  contactEmail: string; totalAmount: number; createdAt: string
+  passengers: Passenger[]
+}
+export type CreateBooking = {
+  tripId: number; fromSequence: number; toSequence: number; contactEmail: string
+  passengers: { seatId: number; name: string; age: number; gender: Gender }[]
+}
+
 export type PageResponse<T> = { items: T[]; page: number; size: number; totalItems: number; totalPages: number }
 export type NetworkStats = { trains: number; coaches: number; stations: number; upcomingTrips: number }
 
@@ -96,6 +114,12 @@ export const api = {
     request<SearchResult[]>(`/api/trains/search?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&date=${date}`),
   seatMap: (tripId: number, classType?: ClassType) =>
     request<SeatMap>(`/api/trips/${tripId}/seatmap${classType ? `?classType=${classType}` : ''}`),
+
+  createBooking: (body: CreateBooking) => request<Booking>('/api/bookings', { method: 'POST', body: json(body) }),
+  booking: (pnr: string) => request<Booking>(`/api/bookings/${pnr}`),
+  myBookings: (email: string) => request<Booking[]>(`/api/bookings?email=${encodeURIComponent(email)}`),
+  cancelBooking: (pnr: string, contactEmail: string) =>
+    request<Booking>(`/api/bookings/${pnr}/cancel`, { method: 'POST', body: json({ contactEmail }) }),
 
   stats: () => request<NetworkStats>('/api/admin/stats'),
   trains: (q: string, page: number, size = 24) =>
