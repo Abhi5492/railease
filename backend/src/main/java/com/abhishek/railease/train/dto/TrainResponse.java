@@ -3,6 +3,7 @@ package com.abhishek.railease.train.dto;
 import com.abhishek.railease.train.BerthType;
 import com.abhishek.railease.train.ClassType;
 
+import java.time.LocalTime;
 import java.util.List;
 
 /**
@@ -14,8 +15,20 @@ public record TrainResponse(
         Long id,
         String number,
         String name,
+        List<StopResponse> route,
         List<CoachResponse> coaches
 ) {
+    public record StopResponse(
+            int sequence,
+            String stationCode,
+            String stationName,
+            String city,
+            int distanceKm,
+            LocalTime arrivalTime,
+            LocalTime departureTime
+    ) {
+    }
+
     public record CoachResponse(
             Long id,
             String code,
