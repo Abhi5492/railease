@@ -1,47 +1,42 @@
-import { useEffect, useState } from 'react'
-import { getHealth, type Health } from './api'
+import { AnimatePresence } from 'motion/react'
+import { Route, Routes, useLocation } from 'react-router-dom'
+import { Aurora } from './components/Aurora'
+import { Navbar } from './components/Navbar'
+import { HomePage } from './pages/HomePage'
+import { ResultsPage } from './pages/ResultsPage'
+import { SeatMapPage } from './pages/SeatMapPage'
+import { NotFoundPage } from './pages/NotFoundPage'
+import { AdminLayout } from './pages/admin/AdminLayout'
+import { AdminTrainsPage } from './pages/admin/AdminTrainsPage'
+import { AdminTrainDetailPage } from './pages/admin/AdminTrainDetailPage'
+import { AdminStationsPage } from './pages/admin/AdminStationsPage'
 
 /**
- * Phase 0 component. Its only job: call the backend on load and prove the
- * connection works. Notice it handles THREE states — loading, error, success.
- * Designing all three (not just the happy path) is a habit we'll keep for
- * every screen in RailEase.
+ * Routes are keyed by their top-level section, so moving between pages animates
+ * (exit → enter), while changing only the query string (e.g. a new date on the
+ * results page) updates in place without a full page transition.
  */
 export default function App() {
-  const [health, setHealth] = useState<Health | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
-
-  // useEffect with an empty [] dependency array runs ONCE after first render.
-  // Perfect place to fire our initial data fetch.
-  useEffect(() => {
-    getHealth()
-      .then((data) => setHealth(data))
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false))
-  }, [])
+  const location = useLocation()
+  const section = location.pathname.startsWith('/admin') ? '/admin' : location.pathname
 
   return (
-    <main className="container">
-      <h1>🚆 RailEase</h1>
-      <p className="subtitle">Phase 0 — frontend ↔ backend connection check</p>
-
-      {loading && <div className="card">Checking backend…</div>}
-
-      {error && (
-        <div className="card error">
-          <strong>Backend unreachable</strong>
-          <p>{error}</p>
-          <p>Is the Spring Boot app running on port 8080?</p>
-        </div>
-      )}
-
-      {health && (
-        <div className="card ok">
-          <strong>Backend is {health.status} ✅</strong>
-          <p>{health.service}</p>
-        </div>
-      )}
-    </main>
+    <>
+      <Aurora />
+      <Navbar />
+      <AnimatePresence mode="wait">
+        <Routes location={location} key={section}>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/search" element={<ResultsPage />} />
+          <Route path="/trips/:tripId" element={<SeatMapPage />} />
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route index element={<AdminTrainsPage />} />
+            <Route path="trains/:id" element={<AdminTrainDetailPage />} />
+            <Route path="stations" element={<AdminStationsPage />} />
+          </Route>
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </AnimatePresence>
+    </>
   )
 }

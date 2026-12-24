@@ -1,52 +1,113 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens for the "night train" theme. Tailwind v4 turns every --color-* into
+ * utilities (bg-ink, text-signal, border-line...), and --font-* into font-display etc.
+ */
+@theme {
+  --color-ink: #060912;
+  --color-ink-2: #0b1020;
+  --color-panel: rgb(255 255 255 / 0.04);
+  --color-panel-hi: rgb(255 255 255 / 0.07);
+  --color-line: rgb(255 255 255 / 0.09);
+  --color-line-hi: rgb(255 255 255 / 0.16);
+  --color-fg: #e9edf5;
+  --color-muted: #8a94a8;
+  --color-dim: #5b6478;
+  --color-signal: #ffb547;      /* signal-lamp amber: primary action + selection */
+  --color-signal-deep: #f08c1a;
+  --color-rail: #45e3c8;        /* teal: available, success, live */
+  --color-danger: #ff6b6b;
+  --color-violet: #8b7bff;
+
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-ride: ride 9s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  --animate-pulse-dot: pulse-dot 2s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  from { background-position: -200% 0; }
+  to { background-position: 200% 0; }
+}
+@keyframes ride {
+  0% { offset-distance: 0%; opacity: 0; }
+  8% { opacity: 1; }
+  92% { opacity: 1; }
+  100% { offset-distance: 100%; opacity: 0; }
+}
+@keyframes pulse-dot {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(69 227 200 / 0.55); }
+  50% { box-shadow: 0 0 0 6px rgb(69 227 200 / 0); }
+}
+
 :root {
-  font-family: system-ui, -apple-system, sans-serif;
-  line-height: 1.5;
+  color-scheme: dark;
+}
+
+html, body, #root {
+  min-height: 100%;
 }
 
 body {
   margin: 0;
-  background: #0f172a;
-  color: #e2e8f0;
+  background: var(--color-ink);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-.container {
-  max-width: 480px;
-  margin: 15vh auto 0;
-  padding: 24px;
-  text-align: center;
+::selection {
+  background: rgb(255 181 71 / 0.35);
 }
 
-h1 {
-  font-size: 2.5rem;
-  margin: 0;
+/* Glass panel used for the main surfaces. */
+@utility glass {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0.025));
+  border: 1px solid var(--color-line);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
 }
 
-.subtitle {
-  color: #94a3b8;
-  margin-top: 4px;
+/* Loading placeholder with a moving highlight. */
+@utility skeleton {
+  background: linear-gradient(90deg, rgb(255 255 255 / 0.04) 25%, rgb(255 255 255 / 0.09) 50%, rgb(255 255 255 / 0.04) 75%);
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
 }
 
-.card {
-  margin-top: 32px;
-  padding: 20px;
-  border-radius: 12px;
-  background: #1e293b;
-  transition: background 0.2s ease;
+/* Subtle grid behind the hero. */
+@utility grid-bg {
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.035) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, black 30%, transparent 75%);
 }
 
-.card.ok {
-  background: #064e3b;
+/* Hide scrollbars on horizontal strips but keep them scrollable. */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
 }
 
-.card.error {
-  background: #7f1d1d;
+:focus-visible {
+  outline: 2px solid var(--color-signal);
+  outline-offset: 2px;
 }
 
-.card strong {
-  font-size: 1.1rem;
+input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.8);
+  cursor: pointer;
 }
 
-.card p {
-  margin: 6px 0 0;
-  color: #cbd5e1;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }
